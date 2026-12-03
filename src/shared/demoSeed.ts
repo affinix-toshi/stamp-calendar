@@ -96,10 +96,8 @@ export function buildDemoSeed(today: DateKey): DemoRoom {
   const event = days.find((d) => d.startsWith(thisMonth) && weekdayOf(d) === 0)!;
   put(event, MAMA, '行事');
   const nextStart = days.findIndex((d) => !d.startsWith(thisMonth));
-  for (const date of [days[nextStart + 9], days[nextStart + 10]]) {
-    put(date, MAMA, '旅行');
-    put(date, PAPA, '旅行');
-  }
+  put(days[nextStart + 9], MAMA, '旅行');
+  put(days[nextStart + 10], PAPA, '旅行');
 
   const piano = typeByLabel.get('ピアノ')!;
   const home = typeByLabel.get('在宅')!;

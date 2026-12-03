@@ -102,6 +102,16 @@ describe('buildDemoSeed', () => {
     expect(buildDemoSeed('2026-12-15')).toEqual(buildDemoSeed('2026-12-15'));
   });
 
+  it('同じ日に、同じ名前のみんなの予定スタンプを2つ押さない（名前が出ないので区別できない）', () => {
+    const seed = buildDemoSeed('2026-12-15');
+    for (const [date, day] of Object.entries(seed.stamps)) {
+      const labels = Object.values(day)
+        .filter((s) => s.family === true)
+        .map((s) => s.label);
+      expect(new Set(labels).size, date).toBe(labels.length);
+    }
+  });
+
   it('すべての参照が実在のメンバーを指す', () => {
     const seed = buildDemoSeed('2026-12-15');
     for (const r of Object.values(seed.repeats)) {
