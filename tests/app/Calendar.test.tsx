@@ -65,25 +65,41 @@ afterEach(() => {
 });
 
 describe('カレンダーとパレット', () => {
-  it('パレットで2つ選んで日付をタップすると、その日付と2種類で addStamps を呼ぶ', async () => {
+  it('パレットで選んで日付をタップすると、その日付とそのスタンプで addStamps を呼ぶ', async () => {
     render(<RoomScreen db={db} roomId="r1" room={makeRoom()} user={user} onSignOut={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: '🏠 家' }));
-    fireEvent.click(screen.getByRole('button', { name: '🍽️ ごはん' }));
     fireEvent.click(screen.getByRole('button', { name: todayLabel }));
 
     expect(data.addStamps).toHaveBeenCalledWith(
       db,
       'r1',
       today,
-      [
-        { emoji: '🏠', label: '家', order: 0 },
-        { emoji: '🍽️', label: 'ごはん', order: 1 },
-      ],
+      [{ emoji: '🏠', label: '家', order: 0 }],
       { uid: 'u1', name: 'トシ' },
     );
-    expect(await screen.findByText(`🏠🍽️を${tm}/${td}に押しました`)).toBeInTheDocument();
+    expect(await screen.findByText(`🏠を${tm}/${td}に押しました`)).toBeInTheDocument();
     // 選んだスタンプは押したあとも選ばれたまま
     expect(screen.getByRole('button', { name: '🏠 家' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('スタンプは一つしか選べない（別のスタンプを選ぶと前の選択は外れる）', async () => {
+    render(<RoomScreen db={db} roomId="r1" room={makeRoom()} user={user} onSignOut={() => {}} />);
+    const home = screen.getByRole('button', { name: '🏠 家' });
+    const meal = screen.getByRole('button', { name: '🍽️ ごはん' });
+    fireEvent.click(home);
+    fireEvent.click(meal);
+    expect(home).toHaveAttribute('aria-pressed', 'false');
+    expect(meal).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: todayLabel }));
+    expect(data.addStamps).toHaveBeenCalledWith(
+      db,
+      'r1',
+      today,
+      [{ emoji: '🍽️', label: 'ごはん', order: 1 }],
+      { uid: 'u1', name: 'トシ' },
+    );
+    expect(await screen.findByText(`🍽️を${tm}/${td}に押しました`)).toBeInTheDocument();
   });
 
   it('何も選ばずにスタンプのない日をタップすると「下のスタンプを選んでください」と出る', () => {
