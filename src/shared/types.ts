@@ -5,6 +5,7 @@ export interface StampType {
   emoji: string;
   label: string;
   order: number;
+  family?: true;
 }
 
 export interface Stamp {
@@ -14,6 +15,7 @@ export interface Stamp {
   userName: string;
   ts: number;
   memo?: string;
+  family?: true;
 }
 
 /** weekdays は 0=日〜6=土 */

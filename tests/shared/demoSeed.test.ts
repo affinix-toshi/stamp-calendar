@@ -43,9 +43,29 @@ describe('buildDemoSeed', () => {
     expect([...stampUids].sort()).toEqual(['demo-mama', 'demo-papa', 'demo-yui']);
   });
 
-  it('スタンプの種類は初期の10個', () => {
+  it('スタンプの種類は初期の10個のあとに、みんなの予定の2つが続く', () => {
     const seed = buildDemoSeed('2026-12-15');
-    expect(Object.values(seed.stampTypes).sort((a, b) => a.order - b.order)).toEqual(DEFAULT_STAMP_TYPES);
+    const types = Object.values(seed.stampTypes).sort((a, b) => a.order - b.order);
+    expect(types.slice(0, 10)).toEqual(DEFAULT_STAMP_TYPES);
+    expect(types.slice(10).map((t) => [t.emoji, t.label, t.family])).toEqual([
+      ['✈️', '旅行', true],
+      ['🏫', '行事', true],
+    ]);
+    expect(types[10].order).toBeGreaterThan(types[9].order);
+    expect(types[11].order).toBeGreaterThan(types[10].order);
+  });
+
+  it('みんなの予定のスタンプがあり、今月にも入っていて、押したのはメンバー', () => {
+    const seed = buildDemoSeed('2026-12-15');
+    const family = Object.entries(seed.stamps).flatMap(([date, day]) =>
+      Object.values(day).filter((s) => s.family === true).map((s) => ({ date, s })),
+    );
+    expect(family.length).toBeGreaterThanOrEqual(2);
+    expect(family.some((f) => f.date.startsWith('2026-12'))).toBe(true);
+    for (const f of family) expect(seed.members[f.s.uid]).toBeDefined();
+    for (const day of Object.values(seed.stamps)) {
+      for (const s of Object.values(day)) if (s.family !== undefined) expect(s.family).toBe(true);
+    }
   });
 
   it('ルームの情報は見本用の固定値', () => {

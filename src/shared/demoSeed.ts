@@ -44,6 +44,15 @@ export function buildDemoSeed(today: DateKey): DemoRoom {
     stampTypes[`t${i}`] = { ...t };
     typeByLabel.set(t.label, t);
   });
+  // みんなの予定（名前を出さない種類）。初期の10個のあとに並べる
+  const familyTypes: StampType[] = [
+    { emoji: '✈️', label: '旅行', order: DEFAULT_STAMP_TYPES.length, family: true },
+    { emoji: '🏫', label: '行事', order: DEFAULT_STAMP_TYPES.length + 1, family: true },
+  ];
+  familyTypes.forEach((t, i) => {
+    stampTypes[`t${DEFAULT_STAMP_TYPES.length + i}`] = { ...t };
+    typeByLabel.set(t.label, t);
+  });
 
   const stamps: Record<DateKey, Record<string, Stamp>> = {};
   let seq = 0;
@@ -53,6 +62,7 @@ export function buildDemoSeed(today: DateKey): DemoRoom {
     seq += 1;
     const stamp: Stamp = { emoji: type.emoji, label: type.label, uid, userName: NAMES[uid], ts: base + seq };
     if (memo !== undefined) stamp.memo = memo;
+    if (type.family) stamp.family = true;
     (stamps[date] ??= {})[`s${seq}`] = stamp;
   };
 
@@ -80,6 +90,16 @@ export function buildDemoSeed(today: DateKey): DemoRoom {
     [24, MAMA, '赤ちゃん', '検診 10時に病院'],
   ];
   for (const [offset, uid, label, memo] of memos) put(days[offset], uid, label, memo);
+
+  // みんなの予定: 今月の最初の日曜に学校行事（ママ）、来月の10・11日目に家族旅行（ママとパパ）
+  const thisMonth = today.slice(0, 7);
+  const event = days.find((d) => d.startsWith(thisMonth) && weekdayOf(d) === 0)!;
+  put(event, MAMA, '行事');
+  const nextStart = days.findIndex((d) => !d.startsWith(thisMonth));
+  for (const date of [days[nextStart + 9], days[nextStart + 10]]) {
+    put(date, MAMA, '旅行');
+    put(date, PAPA, '旅行');
+  }
 
   const piano = typeByLabel.get('ピアノ')!;
   const home = typeByLabel.get('在宅')!;

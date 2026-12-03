@@ -15,6 +15,18 @@ const base: Repeat = {
 const dates = (list: DayEntry[]) => list.map((e) => e.date);
 
 describe('expandRepeats', () => {
+  it('family のくり返しは展開した予定にも family: true が付く', () => {
+    const r = expandRepeats({ r1: { ...base, family: true } }, '2026-12-01', '2026-12-02');
+    expect(r).toHaveLength(1);
+    expect(r[0].family).toBe(true);
+  });
+
+  it('family が無いくり返しは、予定に family のキー自体を作らない', () => {
+    const r = expandRepeats({ r1: base }, '2026-12-01', '2026-12-02');
+    expect(r).toHaveLength(1);
+    expect('family' in r[0]).toBe(false);
+  });
+
   it('毎週火・木を範囲内で展開する', () => {
     const r = expandRepeats({ r1: base }, '2026-12-01', '2026-12-14');
     expect(dates(r)).toEqual(['2026-12-01', '2026-12-03', '2026-12-08', '2026-12-10']);
