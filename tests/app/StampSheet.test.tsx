@@ -37,6 +37,7 @@ function renderSheet(entry: DayEntry, isMine: boolean) {
       entry={entry}
       name="トシ"
       isMine={isMine}
+      actor={{ uid: 'u1', name: 'トシ' }}
       onClose={onClose}
       onMessage={onMessage}
     />,
@@ -122,7 +123,7 @@ describe('StampSheet', () => {
     fireEvent.change(screen.getByLabelText('終わりの日（なくてもOK）'), { target: { value: '2027-03-31' } });
     fireEvent.click(screen.getByRole('button', { name: 'くり返しを始める' }));
     await waitFor(() => expect(onMessage).toHaveBeenCalledWith('毎週 月・水 にくり返します'));
-    expect(data.makeRepeat).toHaveBeenCalledWith(db, 'r1', '2026-12-02', 's1', [1, 3], '2027-03-31');
+    expect(data.makeRepeat).toHaveBeenCalledWith(db, 'r1', '2026-12-02', 's1', [1, 3], '2027-03-31', { uid: 'u1', name: 'トシ' });
   });
 
   it('くり返し中のスタンプには「くり返し」ボタンを出さない', () => {

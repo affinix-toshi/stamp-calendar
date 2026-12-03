@@ -189,6 +189,7 @@ export async function addStamps(
       uid: user.uid,
       userName: user.name,
       ts: base + i, // 追加した順に並ぶようにずらす
+      ...(t.family ? { family: true as const } : {}),
     };
   });
   await update(ref(db), updates);
@@ -223,7 +224,8 @@ export async function makeRepeat(
   date: DateKey,
   stampId: string,
   weekdays: number[],
-  end?: DateKey,
+  end: DateKey | undefined,
+  actor: UserInfo,
 ): Promise<string> {
   const days = [...new Set(weekdays)].sort((a, b) => a - b);
   if (days.length === 0 || days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
@@ -235,12 +237,14 @@ export async function makeRepeat(
   const repeat: Repeat = {
     emoji: s.emoji,
     label: s.label,
-    uid: s.uid,
-    userName: s.userName,
+    // みんなの予定は誰でも作り直せるので、作り直した人の名前にする（規則: 新規作成は自分の uid のみ）
+    uid: s.family ? actor.uid : s.uid,
+    userName: s.family ? actor.name : s.userName,
     ts: s.ts,
     weekdays: days,
     start: date,
   };
+  if (s.family) repeat.family = true;
   if (s.memo !== undefined) repeat.memo = s.memo;
   if (end !== undefined) repeat.end = end;
   const repeatId = newKey(db, roomPath(roomId, 'repeats'));
@@ -286,7 +290,12 @@ export async function saveStampType(
   fail(checkEmoji(t.emoji));
   const id = typeId ?? newKey(db, roomPath(roomId, 'stampTypes'));
   await update(ref(db), {
-    [roomPath(roomId, `stampTypes/${id}`)]: { emoji: t.emoji, label: t.label, order: t.order },
+    [roomPath(roomId, `stampTypes/${id}`)]: {
+      emoji: t.emoji,
+      label: t.label,
+      order: t.order,
+      family: t.family ? true : null, // 外したときはキーごと消す
+    },
   });
   return id;
 }

@@ -169,6 +169,7 @@ export function RoomScreen({ db, roomId, room, user, onSignOut, demo = false }: 
           entry={openEntry}
           name={personName(room, openEntry)}
           isMine={openEntry.uid === user.uid}
+          actor={{ uid: user.uid, name: room.members[user.uid]?.name ?? user.name }}
           online={online}
           repeatWeekdays={
             openEntry.source.kind === 'repeat' ? room.repeats[openEntry.source.id]?.weekdays : undefined

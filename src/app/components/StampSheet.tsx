@@ -3,6 +3,7 @@ import type { Database } from 'firebase/database';
 import { weekdayOf } from '../../shared/dates';
 import type { DayEntry } from '../../shared/types';
 import { checkMemo } from '../../shared/validate';
+import type { UserInfo } from '../data';
 import { deleteStamp, endRepeatFrom, makeRepeat, setMemo, skipRepeatDate } from '../data';
 import { OFFLINE_NOTE, WEEKDAY_NAMES, longDate, writeFailed } from '../format';
 
@@ -13,6 +14,8 @@ interface Props {
   /** 押した人の表示名 */
   name: string;
   isMine: boolean;
+  /** 操作している人（みんなの予定をくり返しにするとき、この人の名前になる） */
+  actor: UserInfo;
   /** サーバーとつながっているか（false なら返事を待たずに閉じる） */
   online?: boolean;
   /** くり返しのスタンプなら、その曜日 */
@@ -34,6 +37,7 @@ export function StampSheet({
   entry,
   name,
   isMine,
+  actor,
   online = true,
   repeatWeekdays,
   onClose,
@@ -91,7 +95,7 @@ export function StampSheet({
     if (entry.source.kind !== 'stamp') return;
     const id = entry.source.id;
     run(
-      () => makeRepeat(db, roomId, entry.date, id, [...weekdays].sort((a, b) => a - b), end === '' ? undefined : end),
+      () => makeRepeat(db, roomId, entry.date, id, [...weekdays].sort((a, b) => a - b), end === '' ? undefined : end, actor),
       `毎週 ${weekdayList(weekdays)} にくり返します`,
       'くり返しを設定できませんでした',
     );
