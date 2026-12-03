@@ -186,3 +186,36 @@ describe('見本用ルール: ルームの情報（meta）', () => {
     await assertFails(visitor().ref('v2/rooms/DEMO/meta/inviteCode').set('X'.repeat(32)));
   });
 });
+
+describe('見本用ルール: みんなの予定（family）', () => {
+  const S = 'v2/rooms/DEMO/stamps/2026-12-05/fs1';
+  const R = 'v2/rooms/DEMO/repeats/fr1';
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.database().ref().update({
+        [S]: stamp('demo-papa', { family: true }),
+        [R]: repeat('demo-papa', { family: true }),
+      });
+    });
+  });
+  it('別の訪問者が family のスタンプを消せる・メモを書き換えられる', async () => {
+    await assertSucceeds(visitor().ref(`${S}/memo`).set('みんなで'));
+    await assertSucceeds(visitor().ref(S).remove());
+  });
+  it('別の訪問者でも uid と family は変えられない', async () => {
+    await assertFails(visitor().ref(`${S}/uid`).set('visitor1'));
+    await assertFails(visitor().ref(`${S}/family`).set(null));
+    await assertFails(visitor().ref(S).set(stamp('demo-papa')));
+  });
+  it('family のくり返しも同じ（消せる・end を書ける・uid/family は変えられない）', async () => {
+    await assertSucceeds(visitor().ref(`${R}/end`).set('2026-12-31'));
+    await assertFails(visitor().ref(`${R}/uid`).set('visitor1'));
+    await assertFails(visitor().ref(`${R}/family`).set(null));
+    await assertSucceeds(visitor().ref(R).remove());
+  });
+  it('スタンプの種類に family: true は付けられる。false はだめ', async () => {
+    const t = { emoji: '🍙', label: 'ごはん', order: 5 };
+    await assertSucceeds(visitor().ref('v2/rooms/DEMO/stampTypes/t9').set({ ...t, family: true }));
+    await assertFails(visitor().ref('v2/rooms/DEMO/stampTypes/t8').set({ ...t, family: false }));
+  });
+});
