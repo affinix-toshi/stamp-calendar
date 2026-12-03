@@ -33,7 +33,7 @@ export function Palette({ stampTypes, selected, onToggle, onAdd }: Props) {
               type="button"
               className={`palette-stamp${on ? ' is-selected' : ''}`}
               aria-pressed={on}
-              aria-label={`${t.emoji} ${t.label}`}
+              aria-label={`${t.emoji} ${t.label}${t.family ? '（みんなの予定）' : ''}`}
               onClick={() => onToggle(id)}
             >
               <span className="palette-emoji" aria-hidden="true">
@@ -42,6 +42,11 @@ export function Palette({ stampTypes, selected, onToggle, onAdd }: Props) {
               <span className="palette-label" aria-hidden="true">
                 {t.label}
               </span>
+              {t.family && (
+                <span className="family-mark" aria-hidden="true">
+                  👪
+                </span>
+              )}
             </button>
           );
         })}

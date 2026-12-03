@@ -53,7 +53,8 @@ export function buildIcs(input: { calendarName: string; entries: DayEntry[]; now
     'X-WR-TIMEZONE:Asia/Tokyo',
   ];
   for (const e of input.entries) {
-    const summary = `${e.emoji}${e.label}（${e.userName}）${e.memo ? ` ${e.memo}` : ''}`;
+    const who = e.family ? '' : `（${e.userName}）`;
+    const summary = `${e.emoji}${e.label}${who}${e.memo ? ` ${e.memo}` : ''}`;
     lines.push(
       'BEGIN:VEVENT',
       `UID:${e.date}-${e.source.kind}-${e.source.id}@stamp-calendar`,

@@ -114,8 +114,9 @@ export function Calendar({ room, uid, onTapDay, onTapEntry }: Props) {
                 {entries.length > 0 && (
                   <ul className="day-stamps">
                     {entries.map((e) => {
-                      const name = personName(room, e);
-                      const mine = e.uid === uid;
+                      const family = e.family === true;
+                      const name = family ? '家族' : personName(room, e);
+                      const mine = !family && e.uid === uid;
                       return (
                         <li key={`${e.source.kind}-${e.source.id}`}>
                           <button
@@ -127,9 +128,11 @@ export function Calendar({ room, uid, onTapDay, onTapEntry }: Props) {
                             <span className="stamp-chip-emoji" aria-hidden="true">
                               {e.emoji}
                             </span>
-                            <span className="stamp-chip-name" aria-hidden="true">
-                              {name}
-                            </span>
+                            {!family && (
+                              <span className="stamp-chip-name" aria-hidden="true">
+                                {name}
+                              </span>
+                            )}
                             {e.memo && <span className="stamp-chip-memo" aria-hidden="true" />}
                           </button>
                         </li>

@@ -28,6 +28,7 @@ export function expandRepeats(
         source: { kind: 'repeat', id },
       };
       if (r.memo !== undefined) entry.memo = r.memo;
+      if (r.family === true) entry.family = true;
       found.push(entry);
     }
     found.sort((a, b) => a.ts - b.ts);

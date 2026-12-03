@@ -22,6 +22,24 @@ function unfold(s: string): string {
 }
 
 describe('buildIcs', () => {
+  it('family の予定は名前を付けない', () => {
+    const out = buildIcs({
+      calendarName: '家族',
+      entries: [entry({ emoji: '✈️', label: '旅行', userName: 'ママ', family: true })],
+      now,
+    });
+    expect(unfold(out)).toContain('SUMMARY:✈️旅行\r\n');
+  });
+
+  it('family の予定にメモがあれば空白をはさんで付く', () => {
+    const out = buildIcs({
+      calendarName: '家族',
+      entries: [entry({ emoji: '✈️', label: '旅行', userName: 'ママ', family: true, memo: '朝6時' })],
+      now,
+    });
+    expect(unfold(out)).toContain('SUMMARY:✈️旅行 朝6時\r\n');
+  });
+
   it('1件の予定は終日の1日分', () => {
     const out = buildIcs({ calendarName: '家族', entries: [entry()], now });
     expect(out).toContain('DTSTART;VALUE=DATE:20261201\r\n');

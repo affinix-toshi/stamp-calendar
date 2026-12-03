@@ -199,7 +199,7 @@ describe('client data layer', () => {
     const r1 = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stamps[TODAY] ?? {}).length === 1);
     const stampId = Object.keys(r1.stamps[TODAY])[0];
     await setMemo(mama.db, roomId, { kind: 'stamp', id: stampId, date: TODAY }, 'ピアノ');
-    const repeatId = await makeRepeat(mama.db, roomId, TODAY, stampId, [3, 1, 1], '2026-12-31');
+    const repeatId = await makeRepeat(mama.db, roomId, TODAY, stampId, [3, 1, 1], '2026-12-31', user);
     const r2 = await waitRoom(mama.db, roomId, (r) => Object.keys(r.repeats).length === 1);
     expect(r2.stamps[TODAY]).toBeUndefined();
     const rep = r2.repeats[repeatId];
@@ -215,6 +215,63 @@ describe('client data layer', () => {
     expect(r3.repeats[repeatId].memo).toBe('全部');
   });
 
+  it('みんなの予定: family のスタンプ種類を押すと family: true で保存され、ほかの人がくり返しにできる', async () => {
+    const mama = await newCreator();
+    const alice = { uid: mama.uid, name: 'ママ' };
+    const roomId = await createRoom(mama.db, alice, 'わが家');
+    const room = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stampTypes).length === 10);
+    const base = Object.values(room.stampTypes)[0];
+    const famId = await saveStampType(mama.db, roomId, null, { emoji: '🍽', label: '外食', order: 10, family: true });
+    const r0 = await waitRoom(mama.db, roomId, (r) => r.stampTypes[famId] !== undefined);
+    expect(r0.stampTypes[famId].family).toBe(true);
+    await addStamps(mama.db, roomId, TODAY, [r0.stampTypes[famId], base], alice);
+    const r1 = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stamps[TODAY] ?? {}).length === 2);
+    const stamps = Object.entries(r1.stamps[TODAY]);
+    const fam = stamps.find(([, s]) => s.label === '外食')!;
+    const personal = stamps.find(([, s]) => s.label === base.label)!;
+    expect(fam[1].family).toBe(true);
+    expect('family' in personal[1]).toBe(false);
+
+    const papa = await makeUser(false);
+    await joinRoom(papa.db, { uid: papa.uid, name: 'パパ' }, roomId, room.meta.inviteCode);
+    const bob = { uid: papa.uid, name: 'パパ' };
+    await setMemo(papa.db, roomId, { kind: 'stamp', id: fam[0], date: TODAY }, 'ごはん');
+    const r2 = await waitRoom(mama.db, roomId, (r) => r.stamps[TODAY]?.[fam[0]]?.memo === 'ごはん');
+    expect(r2.stamps[TODAY][fam[0]].uid).toBe(mama.uid);
+    const repeatId = await makeRepeat(papa.db, roomId, TODAY, fam[0], [1], undefined, bob);
+    const r3 = await waitRoom(mama.db, roomId, (r) => r.repeats[repeatId] !== undefined);
+    expect(r3.repeats[repeatId].uid).toBe(papa.uid);
+    expect(r3.repeats[repeatId].userName).toBe('パパ');
+    expect(r3.repeats[repeatId].family).toBe(true);
+    expect(r3.stamps[TODAY]?.[fam[0]]).toBeUndefined();
+  });
+
+  it('みんなの予定でないスタンプのくり返しは、押した人のまま（actor に関わらず）', async () => {
+    const mama = await newCreator();
+    const alice = { uid: mama.uid, name: 'ママ' };
+    const roomId = await createRoom(mama.db, alice, 'わが家');
+    const room = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stampTypes).length === 10);
+    await addStamps(mama.db, roomId, TODAY, [Object.values(room.stampTypes)[0]], alice);
+    const r1 = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stamps[TODAY] ?? {}).length === 1);
+    const repeatId = await makeRepeat(mama.db, roomId, TODAY, Object.keys(r1.stamps[TODAY])[0], [2], undefined, { uid: 'other', name: 'だれか' });
+    const r2 = await waitRoom(mama.db, roomId, (r) => r.repeats[repeatId] !== undefined);
+    expect(r2.repeats[repeatId].uid).toBe(mama.uid);
+    expect(r2.repeats[repeatId].userName).toBe('ママ');
+    expect('family' in r2.repeats[repeatId]).toBe(false);
+  });
+
+  it('saveStampType: family を付けて、外して保存すると family のキーが残らない', async () => {
+    const mama = await newCreator();
+    const roomId = await createRoom(mama.db, { uid: mama.uid, name: 'ママ' }, 'わが家');
+    await waitRoom(mama.db, roomId, (r) => Object.keys(r.stampTypes).length === 10);
+    const id = await saveStampType(mama.db, roomId, null, { emoji: '🎵', label: 'うた', order: 10, family: true });
+    const r1 = await waitRoom(mama.db, roomId, (r) => r.stampTypes[id]?.family === true);
+    expect(r1.stampTypes[id].family).toBe(true);
+    await saveStampType(mama.db, roomId, id, { emoji: '🎵', label: 'うた', order: 10 });
+    const r2 = await waitRoom(mama.db, roomId, (r) => r.stampTypes[id] !== undefined && r.stampTypes[id].family === undefined);
+    expect('family' in r2.stampTypes[id]).toBe(false);
+  });
+
   it('endRepeatFrom を開始日で呼ぶと、くり返しが消える', async () => {
     const mama = await newCreator();
     const user = { uid: mama.uid, name: 'ママ' };
@@ -222,7 +279,7 @@ describe('client data layer', () => {
     const room = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stampTypes).length === 10);
     await addStamps(mama.db, roomId, TODAY, [Object.values(room.stampTypes)[0]], user);
     const r1 = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stamps[TODAY] ?? {}).length === 1);
-    const repeatId = await makeRepeat(mama.db, roomId, TODAY, Object.keys(r1.stamps[TODAY])[0], [0, 6]);
+    const repeatId = await makeRepeat(mama.db, roomId, TODAY, Object.keys(r1.stamps[TODAY])[0], [0, 6], undefined, user);
     await waitRoom(mama.db, roomId, (r) => Object.keys(r.repeats).length === 1);
     await endRepeatFrom(mama.db, roomId, repeatId, TODAY);
     const r2 = await waitRoom(mama.db, roomId, (r) => Object.keys(r.repeats).length === 0);
@@ -236,7 +293,7 @@ describe('client data layer', () => {
     const room = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stampTypes).length === 10);
     await addStamps(mama.db, roomId, TODAY, [Object.values(room.stampTypes)[0]], user);
     const r1 = await waitRoom(mama.db, roomId, (r) => Object.keys(r.stamps[TODAY] ?? {}).length === 1);
-    const repeatId = await makeRepeat(mama.db, roomId, TODAY, Object.keys(r1.stamps[TODAY])[0], [1]);
+    const repeatId = await makeRepeat(mama.db, roomId, TODAY, Object.keys(r1.stamps[TODAY])[0], [1], undefined, user);
     await waitRoom(mama.db, roomId, (r) => Object.keys(r.repeats).length === 1);
     await endRepeatFrom(mama.db, roomId, repeatId, '2026-06-01');
     const r2 = await waitRoom(mama.db, roomId, (r) => r.repeats[repeatId]?.end === '2026-05-31');

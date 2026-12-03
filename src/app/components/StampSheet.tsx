@@ -3,6 +3,7 @@ import type { Database } from 'firebase/database';
 import { weekdayOf } from '../../shared/dates';
 import type { DayEntry } from '../../shared/types';
 import { checkMemo } from '../../shared/validate';
+import type { UserInfo } from '../data';
 import { deleteStamp, endRepeatFrom, makeRepeat, setMemo, skipRepeatDate } from '../data';
 import { OFFLINE_NOTE, WEEKDAY_NAMES, longDate, writeFailed } from '../format';
 
@@ -12,7 +13,12 @@ interface Props {
   entry: DayEntry;
   /** 押した人の表示名 */
   name: string;
+  /** 自分の色で表示するか（みんなの予定は false） */
   isMine: boolean;
+  /** メモ・くり返し・削除ができるか（自分のスタンプ、またはみんなの予定） */
+  canEdit: boolean;
+  /** 操作している人（みんなの予定をくり返しにするとき、この人の名前になる） */
+  actor: UserInfo;
   /** サーバーとつながっているか（false なら返事を待たずに閉じる） */
   online?: boolean;
   /** くり返しのスタンプなら、その曜日 */
@@ -34,6 +40,8 @@ export function StampSheet({
   entry,
   name,
   isMine,
+  canEdit,
+  actor,
   online = true,
   repeatWeekdays,
   onClose,
@@ -91,7 +99,7 @@ export function StampSheet({
     if (entry.source.kind !== 'stamp') return;
     const id = entry.source.id;
     run(
-      () => makeRepeat(db, roomId, entry.date, id, [...weekdays].sort((a, b) => a - b), end === '' ? undefined : end),
+      () => makeRepeat(db, roomId, entry.date, id, [...weekdays].sort((a, b) => a - b), end === '' ? undefined : end, actor),
       `毎週 ${weekdayList(weekdays)} にくり返します`,
       'くり返しを設定できませんでした',
     );
@@ -136,7 +144,7 @@ export function StampSheet({
             <p className="sheet-label">{entry.label}</p>
             <p className="sheet-meta">
               <span>{longDate(entry.date)}</span>
-              <span className="sheet-person">{name}</span>
+              {entry.family !== true && <span className="sheet-person">{name}</span>}
             </p>
             {isRepeat && (
               <p className="sheet-repeat-note">
@@ -151,7 +159,7 @@ export function StampSheet({
           </button>
         </header>
 
-        {!isMine && (
+        {!canEdit && (
           <div className="sheet-body">
             {entry.memo ? <p className="sheet-memo">{entry.memo}</p> : <p className="sheet-empty">メモはありません</p>}
           </div>
@@ -163,7 +171,7 @@ export function StampSheet({
           </p>
         )}
 
-        {isMine && mode === 'main' && (
+        {canEdit && mode === 'main' && (
           <div className="sheet-body">
             <div className="field">
               <div className="field-row">
@@ -209,7 +217,7 @@ export function StampSheet({
           </div>
         )}
 
-        {isMine && mode === 'repeat' && (
+        {canEdit && mode === 'repeat' && (
           <div className="sheet-body">
             <fieldset className="field">
               <legend className="field-label">くり返す曜日</legend>
@@ -256,7 +264,7 @@ export function StampSheet({
           </div>
         )}
 
-        {isMine && mode === 'delete' && (
+        {canEdit && mode === 'delete' && (
           <div className="sheet-body">
             <p className="sheet-question">
               {isRepeat ? 'どの日を削除しますか？' : `${entry.emoji} ${entry.label} を削除しますか？`}

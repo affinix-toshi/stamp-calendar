@@ -27,7 +27,7 @@ const repeatEntry: DayEntry = {
   date: '2026-12-02', source: { kind: 'repeat', id: 'rp1' },
 };
 
-function renderSheet(entry: DayEntry, isMine: boolean) {
+function renderSheet(entry: DayEntry, isMine: boolean, canEdit: boolean = isMine) {
   const onClose = vi.fn();
   const onMessage = vi.fn();
   render(
@@ -37,6 +37,8 @@ function renderSheet(entry: DayEntry, isMine: boolean) {
       entry={entry}
       name="トシ"
       isMine={isMine}
+      canEdit={canEdit}
+      actor={{ uid: 'u1', name: 'トシ' }}
       onClose={onClose}
       onMessage={onMessage}
     />,
@@ -122,7 +124,7 @@ describe('StampSheet', () => {
     fireEvent.change(screen.getByLabelText('終わりの日（なくてもOK）'), { target: { value: '2027-03-31' } });
     fireEvent.click(screen.getByRole('button', { name: 'くり返しを始める' }));
     await waitFor(() => expect(onMessage).toHaveBeenCalledWith('毎週 月・水 にくり返します'));
-    expect(data.makeRepeat).toHaveBeenCalledWith(db, 'r1', '2026-12-02', 's1', [1, 3], '2027-03-31');
+    expect(data.makeRepeat).toHaveBeenCalledWith(db, 'r1', '2026-12-02', 's1', [1, 3], '2027-03-31', { uid: 'u1', name: 'トシ' });
   });
 
   it('くり返し中のスタンプには「くり返し」ボタンを出さない', () => {
@@ -156,5 +158,31 @@ describe('StampSheet', () => {
   it('くり返しのメモは全部の日に付くことを案内する', () => {
     renderSheet(repeatEntry, true);
     expect(screen.getByText('くり返しのメモは、全部の日に付きます')).toBeInTheDocument();
+  });
+
+  it('みんなの予定は名前なしで、自分で押していなくてもメモ・削除ができる', () => {
+    renderSheet({ ...stampEntry, uid: 'u2', family: true, memo: '夜おそい' }, false, true);
+    expect(screen.getByLabelText('メモ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '削除' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'くり返し' })).toBeInTheDocument();
+    expect(document.querySelector('.sheet-person')).toBeNull();
+    expect(document.querySelector('.sheet-emoji.is-mine')).toBeNull();
+  });
+
+  it('みんなの予定をくり返しにすると、操作した人（actor）を渡す', async () => {
+    vi.mocked(data.makeRepeat).mockResolvedValue('rp9');
+    const { onClose } = renderSheet({ ...stampEntry, uid: 'u2', family: true }, false, true);
+    fireEvent.click(screen.getByRole('button', { name: 'くり返し' }));
+    fireEvent.click(screen.getByRole('button', { name: 'くり返しを始める' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(data.makeRepeat).toHaveBeenCalledWith(db, 'r1', '2026-12-02', 's1', [3], undefined, {
+      uid: 'u1',
+      name: 'トシ',
+    });
+  });
+
+  it('みんなの予定にも家族専用の切り替えは出ない', () => {
+    renderSheet({ ...stampEntry, family: true }, false, true);
+    expect(screen.queryByLabelText(/みんな/)).not.toBeInTheDocument();
   });
 });

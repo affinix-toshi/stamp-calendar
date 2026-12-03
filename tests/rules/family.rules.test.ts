@@ -579,3 +579,115 @@ describe('まとめて上書き・すき間をふさぐ（Fix 2）', () => {
     });
   });
 });
+
+describe('みんなの予定（family）', () => {
+  const S = `v2/rooms/${ROOM}/stamps/2026-12-05/fs1`;
+  const R = `v2/rooms/${ROOM}/repeats/fr1`;
+
+  beforeEach(async () => {
+    await seedRoomWithBob();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.database().ref().update({
+        [S]: stamp(ALICE.uid, { family: true }),
+        [R]: repeat(ALICE.uid, { family: true }),
+        [`v2/rooms/${ROOM}/stamps/2026-12-05/ps1`]: stamp(ALICE.uid),
+        [`v2/rooms/${ROOM}/repeats/pr1`]: repeat(ALICE.uid),
+      });
+    });
+  });
+
+  it('スタンプの種類に family: true を付けて保存できる。false や文字列はだめ', async () => {
+    const t = { emoji: '🍙', label: 'ごはん', order: 5 };
+    await assertSucceeds(db(BOB).ref(`v2/rooms/${ROOM}/stampTypes/t9`).set({ ...t, family: true }));
+    await assertFails(db(BOB).ref(`v2/rooms/${ROOM}/stampTypes/t8`).set({ ...t, family: false }));
+    await assertFails(db(BOB).ref(`v2/rooms/${ROOM}/stampTypes/t7`).set({ ...t, family: 'yes' }));
+  });
+
+  it('自分の uid で family のスタンプを作れる。他人の uid ではだめ', async () => {
+    await assertSucceeds(
+      db(BOB).ref(`v2/rooms/${ROOM}/stamps/2026-12-06/n1`).set(stamp(BOB.uid, { family: true })),
+    );
+    await assertFails(
+      db(BOB).ref(`v2/rooms/${ROOM}/stamps/2026-12-06/n2`).set(stamp(ALICE.uid, { family: true })),
+    );
+  });
+
+  it('family のスタンプに false や文字列は付けられない', async () => {
+    await assertFails(
+      db(BOB).ref(`v2/rooms/${ROOM}/stamps/2026-12-06/n3`).set(stamp(BOB.uid, { family: false })),
+    );
+    await assertFails(
+      db(BOB).ref(`v2/rooms/${ROOM}/stamps/2026-12-06/n4`).set(stamp(BOB.uid, { family: 'yes' })),
+    );
+  });
+
+  describe('他のメンバーが作った family スタンプ', () => {
+    it('メモを書き換えられる', async () => {
+      await assertSucceeds(db(BOB).ref(`${S}/memo`).set('みんなで'));
+    });
+    it('消せる', async () => {
+      await assertSucceeds(db(BOB).ref(S).remove());
+    });
+    it('family を外せない', async () => {
+      await assertFails(db(BOB).ref(`${S}/family`).set(null));
+    });
+    it('uid を自分に変えられない', async () => {
+      await assertFails(db(BOB).ref(`${S}/uid`).set(BOB.uid));
+    });
+    it('family の無いコピーに置き換えられない', async () => {
+      await assertFails(db(BOB).ref(S).set(stamp(ALICE.uid)));
+    });
+    it('メンバーでない人は書き換えも削除もできない', async () => {
+      await assertFails(db(CAROL).ref(`${S}/memo`).set('のっとり'));
+      await assertFails(db(CAROL).ref(S).remove());
+    });
+  });
+
+  describe('他のメンバーの個人スタンプ', () => {
+    const P = `v2/rooms/${ROOM}/stamps/2026-12-05/ps1`;
+    it('消せない', async () => {
+      await assertFails(db(BOB).ref(P).remove());
+    });
+    it('family: true を付けられない', async () => {
+      await assertFails(db(BOB).ref(`${P}/family`).set(true));
+    });
+    it('メモを書き換えられない', async () => {
+      await assertFails(db(BOB).ref(`${P}/memo`).set('のっとり'));
+    });
+  });
+
+  it('作った本人でも自分の family スタンプから family を外せない', async () => {
+    await assertFails(db(ALICE).ref(`${S}/family`).set(null));
+    await assertSucceeds(db(ALICE).ref(`${S}/memo`).set('本人も編集できる'));
+  });
+
+  describe('family のくり返し', () => {
+    it('他のメンバーが skips を書ける', async () => {
+      await assertSucceeds(db(BOB).ref(`${R}/skips/2026-12-07`).set(true));
+    });
+    it('他のメンバーが end を書ける', async () => {
+      await assertSucceeds(db(BOB).ref(`${R}/end`).set('2026-12-31'));
+    });
+    it('他のメンバーが消せる', async () => {
+      await assertSucceeds(db(BOB).ref(R).remove());
+    });
+    it('uid も family も変えられない', async () => {
+      await assertFails(db(BOB).ref(`${R}/uid`).set(BOB.uid));
+      await assertFails(db(BOB).ref(`${R}/family`).set(null));
+    });
+    it('本人でも family を外せない', async () => {
+      await assertFails(db(ALICE).ref(`${R}/family`).set(null));
+    });
+    it('自分の uid で family のくり返しを作れる', async () => {
+      await assertSucceeds(db(BOB).ref(`v2/rooms/${ROOM}/repeats/fr2`).set(repeat(BOB.uid, { family: true })));
+    });
+    it('メンバーでない人は書き換えも削除もできない', async () => {
+      await assertFails(db(CAROL).ref(`${R}/end`).set('2026-12-31'));
+      await assertFails(db(CAROL).ref(R).remove());
+    });
+    it('個人のくり返しは他のメンバーが消せない・変えられない', async () => {
+      await assertFails(db(BOB).ref(`v2/rooms/${ROOM}/repeats/pr1`).remove());
+      await assertFails(db(BOB).ref(`v2/rooms/${ROOM}/repeats/pr1/end`).set('2026-12-31'));
+    });
+  });
+});

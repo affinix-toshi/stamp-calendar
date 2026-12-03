@@ -43,9 +43,29 @@ describe('buildDemoSeed', () => {
     expect([...stampUids].sort()).toEqual(['demo-mama', 'demo-papa', 'demo-yui']);
   });
 
-  it('スタンプの種類は初期の10個', () => {
+  it('スタンプの種類は初期の10個のあとに、みんなの予定の2つが続く', () => {
     const seed = buildDemoSeed('2026-12-15');
-    expect(Object.values(seed.stampTypes).sort((a, b) => a.order - b.order)).toEqual(DEFAULT_STAMP_TYPES);
+    const types = Object.values(seed.stampTypes).sort((a, b) => a.order - b.order);
+    expect(types.slice(0, 10)).toEqual(DEFAULT_STAMP_TYPES);
+    expect(types.slice(10).map((t) => [t.emoji, t.label, t.family])).toEqual([
+      ['✈️', '旅行', true],
+      ['🏫', '行事', true],
+    ]);
+    expect(types[10].order).toBeGreaterThan(types[9].order);
+    expect(types[11].order).toBeGreaterThan(types[10].order);
+  });
+
+  it('みんなの予定のスタンプがあり、今月にも入っていて、押したのはメンバー', () => {
+    const seed = buildDemoSeed('2026-12-15');
+    const family = Object.entries(seed.stamps).flatMap(([date, day]) =>
+      Object.values(day).filter((s) => s.family === true).map((s) => ({ date, s })),
+    );
+    expect(family.length).toBeGreaterThanOrEqual(2);
+    expect(family.some((f) => f.date.startsWith('2026-12'))).toBe(true);
+    for (const f of family) expect(seed.members[f.s.uid]).toBeDefined();
+    for (const day of Object.values(seed.stamps)) {
+      for (const s of Object.values(day)) if (s.family !== undefined) expect(s.family).toBe(true);
+    }
   });
 
   it('ルームの情報は見本用の固定値', () => {
@@ -80,6 +100,16 @@ describe('buildDemoSeed', () => {
 
   it('同じ日を渡せば同じ中身（リセットのたびに違わない）', () => {
     expect(buildDemoSeed('2026-12-15')).toEqual(buildDemoSeed('2026-12-15'));
+  });
+
+  it('同じ日に、同じ名前のみんなの予定スタンプを2つ押さない（名前が出ないので区別できない）', () => {
+    const seed = buildDemoSeed('2026-12-15');
+    for (const [date, day] of Object.entries(seed.stamps)) {
+      const labels = Object.values(day)
+        .filter((s) => s.family === true)
+        .map((s) => s.label);
+      expect(new Set(labels).size, date).toBe(labels.length);
+    }
   });
 
   it('すべての参照が実在のメンバーを指す', () => {

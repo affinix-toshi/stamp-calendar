@@ -42,8 +42,9 @@ export function DaySheet({ date, entries, nameOf, uid, onPick, onClose }: Props)
         </header>
         <ul className="day-list">
           {entries.map((e) => {
-            const name = nameOf(e);
-            const mine = e.uid === uid;
+            const family = e.family === true;
+            const name = family ? '家族' : nameOf(e);
+            const mine = !family && e.uid === uid;
             return (
               <li key={`${e.source.kind}-${e.source.id}`}>
                 <button
@@ -62,7 +63,7 @@ export function DaySheet({ date, entries, nameOf, uid, onPick, onClose }: Props)
                     </span>
                     {e.memo && <span className="day-row-memo">{e.memo}</span>}
                   </span>
-                  <span className="day-row-person">{name}</span>
+                  {!family && <span className="day-row-person">{name}</span>}
                   <span className="day-row-arrow" aria-hidden="true">
                     ›
                   </span>
