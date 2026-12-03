@@ -38,6 +38,7 @@ export function StampTypeEditor({ db, roomId, stampTypes, online = true, onClose
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
   const [emoji, setEmoji] = useState('');
   const [label, setLabel] = useState('');
+  const [family, setFamily] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -67,6 +68,7 @@ export function StampTypeEditor({ db, roomId, stampTypes, online = true, onClose
     const t = typeId ? stampTypes[typeId] : null;
     setEmoji(t?.emoji ?? '');
     setLabel(t?.label ?? '');
+    setFamily(t?.family === true);
     setError('');
     setMode({ kind: 'form', typeId });
   }
@@ -89,7 +91,7 @@ export function StampTypeEditor({ db, roomId, stampTypes, online = true, onClose
         ? 0
         : Math.max(...sorted.map(([, t]) => t.order)) + 1;
     void run(
-      () => saveStampType(db, roomId, typeId, { emoji: emoji.trim(), label: label.trim(), order }),
+      () => saveStampType(db, roomId, typeId, { emoji: emoji.trim(), label: label.trim(), order, ...(family ? { family: true as const } : {}) }),
       typeId ? 'スタンプを直しました' : 'スタンプを追加しました',
       'スタンプを保存できませんでした',
       () => setMode({ kind: 'list' }),
@@ -180,6 +182,10 @@ export function StampTypeEditor({ db, roomId, stampTypes, online = true, onClose
               placeholder="例：散歩"
             />
           </label>
+          <label className="field-check">
+            <input type="checkbox" checked={family} onChange={(e) => setFamily(e.target.checked)} />
+            <span>みんなの予定（名前を出さない）</span>
+          </label>
           {error && (
             <p className="field-error" role="alert">
               {error}
@@ -217,6 +223,11 @@ export function StampTypeEditor({ db, roomId, stampTypes, online = true, onClose
                 {t.emoji}
               </span>
               <span className="editor-row-label">{t.label}</span>
+              {t.family && (
+                <span className="family-mark" aria-hidden="true">
+                  👪
+                </span>
+              )}
               <button
                 type="button"
                 className="editor-icon-btn"

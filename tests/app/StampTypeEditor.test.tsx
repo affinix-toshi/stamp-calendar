@@ -129,4 +129,67 @@ describe('スタンプの編集', () => {
     expect(data.saveStampType).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'スタンプを追加' })).toBeInTheDocument();
   });
+
+  it('「みんなの予定（名前を出さない）」にチェックして保存すると family: true で保存する', async () => {
+    vi.mocked(data.saveStampType).mockResolvedValue('new1');
+    renderEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'スタンプを追加' }));
+    fireEvent.click(screen.getByRole('button', { name: '✈️' }));
+    fireEvent.change(screen.getByLabelText('名前'), { target: { value: '旅行' } });
+    fireEvent.click(screen.getByLabelText('みんなの予定（名前を出さない）'));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() =>
+      expect(data.saveStampType).toHaveBeenCalledWith(db, 'r1', null, {
+        emoji: '✈️', label: '旅行', order: 8, family: true,
+      }),
+    );
+  });
+
+  it('チェックなしなら family キーを付けない', async () => {
+    vi.mocked(data.saveStampType).mockResolvedValue('new1');
+    renderEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'スタンプを追加' }));
+    expect(screen.getByLabelText('みんなの予定（名前を出さない）')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: '🎵' }));
+    fireEvent.change(screen.getByLabelText('名前'), { target: { value: '音楽' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(data.saveStampType).toHaveBeenCalled());
+    expect(vi.mocked(data.saveStampType).mock.calls[0][3]).not.toHaveProperty('family');
+  });
+
+  it('既存のみんなの予定を編集すると、チェックが入った状態で開く。外せば family なしで保存', async () => {
+    vi.mocked(data.saveStampType).mockResolvedValue('t9');
+    const onMessage = vi.fn();
+    render(
+      <StampTypeEditor
+        db={db}
+        roomId="r1"
+        stampTypes={{ ...types, t9: { emoji: '✈️', label: '旅行', order: 9, family: true } }}
+        onClose={vi.fn()}
+        onMessage={onMessage}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '編集：旅行' }));
+    const box = screen.getByLabelText('みんなの予定（名前を出さない）');
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(data.saveStampType).toHaveBeenCalled());
+    expect(vi.mocked(data.saveStampType).mock.calls[0][3]).not.toHaveProperty('family');
+  });
+
+  it('一覧では、みんなの予定の行にだけ小さな印が付く', () => {
+    render(
+      <StampTypeEditor
+        db={db}
+        roomId="r1"
+        stampTypes={{ ...types, t9: { emoji: '✈️', label: '旅行', order: 9, family: true } }}
+        onClose={vi.fn()}
+        onMessage={vi.fn()}
+      />,
+    );
+    expect(document.querySelectorAll('.family-mark')).toHaveLength(1);
+    const row = screen.getByText('旅行').closest('.editor-row')!;
+    expect(row.querySelector('.family-mark')).toHaveAttribute('aria-hidden', 'true');
+  });
 });

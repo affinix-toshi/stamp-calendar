@@ -1065,3 +1065,24 @@ input:focus-visible,
   font-size: 22px;
   color: var(--ink-soft);
 }
+
+/* みんなの予定の小さな印（パレットとスタンプ編集の行だけ） */
+.family-mark {
+  font-size: 10px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.palette-stamp > .family-mark {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+}
+
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}

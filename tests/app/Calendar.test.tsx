@@ -272,4 +272,53 @@ describe('日の一覧と設定', () => {
     fireEvent.click(screen.getByRole('button', { name: 'スタンプを追加' }));
     expect(screen.getByRole('dialog', { name: 'スタンプの編集' })).toBeInTheDocument();
   });
+
+  it('みんなの予定: 名前もis-mineもなく、ラベルは「家族」', () => {
+    const room = makeRoom({
+      stamps: { [today]: { s1: { emoji: '✈️', label: '旅行', uid: 'u1', userName: 'トシ', ts: 1, family: true } } },
+    });
+    render(<RoomScreen db={db} roomId="r1" room={room} user={user} onSignOut={() => {}} />);
+    const cell = screen.getByRole('button', { name: todayLabel }).parentElement!;
+    const chip = within(cell).getByRole('button', { name: '✈️ 旅行（家族）' });
+    expect(chip).not.toHaveClass('is-mine');
+    expect(cell.querySelector('.stamp-chip-name')).toBeNull();
+    expect(cell.textContent).not.toContain('トシ');
+    expect(cell.querySelector('.family-mark')).toBeNull();
+  });
+
+  it('みんなの予定: 一覧の行に名前がなく is-mine でもない', () => {
+    const room = makeRoom({
+      stamps: { [today]: { s1: { emoji: '✈️', label: '旅行', uid: 'u1', userName: 'トシ', ts: 1, family: true } } },
+    });
+    render(<RoomScreen db={db} roomId="r1" room={room} user={user} onSignOut={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: todayLabel }));
+    const dialog = screen.getByRole('dialog', { name: `${todayLabel}のスタンプ` });
+    const row = within(dialog).getByRole('button', { name: /✈️ 旅行 家族/ });
+    expect(row).not.toHaveClass('is-mine');
+    expect(dialog.querySelector('.day-row-person')).toBeNull();
+    expect(dialog.textContent).not.toContain('トシ');
+  });
+
+  it('みんなの予定: 他の人が押したものも、開けばメモ・削除ができて名前は出ない', () => {
+    const room = makeRoom({
+      stamps: { [today]: { s1: { emoji: '✈️', label: '旅行', uid: 'u2', userName: 'ハナ', ts: 1, family: true } } },
+    });
+    render(<RoomScreen db={db} roomId="r1" room={room} user={user} onSignOut={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: '✈️ 旅行（家族）' }));
+    const sheet = screen.getByRole('dialog', { name: '✈️ 旅行' });
+    expect(within(sheet).getByRole('button', { name: '削除' })).toBeInTheDocument();
+    expect(sheet.textContent).not.toContain('ハナ');
+  });
+
+  it('みんなの予定の種類: パレットに印が付き、aria-label の最後が（みんなの予定）', () => {
+    const room = makeRoom({
+      stampTypes: { t1: { emoji: '🏠', label: '家', order: 0 }, t9: { emoji: '✈️', label: '旅行', order: 1, family: true } },
+    });
+    render(<RoomScreen db={db} roomId="r1" room={room} user={user} onSignOut={() => {}} />);
+    const btn = screen.getByRole('button', { name: '✈️ 旅行（みんなの予定）' });
+    const mark = btn.querySelector('.family-mark');
+    expect(mark).not.toBeNull();
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('button', { name: '🏠 家' }).querySelector('.family-mark')).toBeNull();
+  });
 });
