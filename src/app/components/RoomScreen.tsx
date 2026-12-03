@@ -75,8 +75,8 @@ export function RoomScreen({ db, roomId, room, user, onSignOut, demo = false }: 
   // 選んでいた種類が消されたら、選択からも外して扱う
   const live = selected.filter((id) => room.stampTypes[id]);
 
-  const toggle = (id: string) =>
-    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  // スタンプは一つだけ選べる。同じものをもう一度押すと外れ、別のものを押すと入れ替わる
+  const toggle = (id: string) => setSelected((cur) => (cur.includes(id) ? [] : [id]));
 
   const tapDay = async (date: DateKey) => {
     if (live.length === 0) {
